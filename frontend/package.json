@@ -1,0 +1,22 @@
+{
+  "name": "lcs-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "mock": "vite --mode mock",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.4",
+    "react": "^19.3.1",
+    "react-chartjs-2": "^6.0.2",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.6"
+  }
+}
