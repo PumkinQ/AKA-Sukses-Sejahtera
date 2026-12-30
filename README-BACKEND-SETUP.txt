@@ -10,5 +10,5 @@ BACKEND STARTER - AKA-Sukses-Sejahtera
 3. Pastikan frontend berjalan di http://localhost:5173.
 4. Buka http://localhost:8000/docs untuk mencoba API.
 
-Dataset yang disertakan masih DUMMY. Ganti data/dataset_clean.json
-dengan dataset SNAP hasil preprocessing sebelum eksperimen/laporan final.
+data/dataset_clean.json berisi 20 akun asli dari dataset SNAP ego-Facebook.
+Cara membangunnya ulang ada di README.md.

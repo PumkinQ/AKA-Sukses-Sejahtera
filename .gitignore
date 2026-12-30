@@ -13,3 +13,6 @@ dist/
 # Editor
 .vscode/
 .idea/
+
+# Data mentah SNAP
+data/facebook_combined*
