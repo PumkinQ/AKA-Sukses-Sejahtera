@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from data_loader import load_accounts, get_account_by_id
-from benchmark import run_one
+from benchmark import check_size, run_one
 
 app = FastAPI(
     title="LCS Benchmark API",
@@ -37,7 +37,7 @@ class BenchmarkRequest(BaseModel):
     account_b: str
     mode: Mode
     scenario: Scenario
-    sizes: list[int] = Field(min_length=1)
+    sizes: list[int] = Field(min_length=1, max_length=50)
 
 
 def get_pair(account_a: str, account_b: str):
@@ -48,14 +48,6 @@ def get_pair(account_a: str, account_b: str):
         return a, b
     except (FileNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-
-def validate_real_size(a: dict, b: dict, n: int, scenario: str):
-    if scenario == "real" and n > min(a["max_length"], b["max_length"]):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Untuk Real SNAP, n maksimal {min(a['max_length'], b['max_length'])} untuk pasangan akun ini.",
-        )
 
 
 @app.get("/")
@@ -85,7 +77,6 @@ def accounts_endpoint():
 @app.post("/api/compare")
 def compare_endpoint(payload: CompareRequest):
     a, b = get_pair(payload.account_a, payload.account_b)
-    validate_real_size(a, b, payload.input_size, payload.scenario)
 
     try:
         result = run_one(
@@ -118,13 +109,15 @@ def benchmark_endpoint(payload: BenchmarkRequest):
         raise HTTPException(status_code=422, detail="Semua ukuran input harus bilangan bulat minimal 1.")
 
     a, b = get_pair(payload.account_a, payload.account_b)
-    for n in payload.sizes:
-        validate_real_size(a, b, n, payload.scenario)
 
     results = []
     warnings = []
+    sizes = sorted(set(payload.sizes))
     try:
-        for n in sorted(set(payload.sizes)):
+        # Periksa semua ukuran dulu agar permintaan yang salah ditolak sebelum menghitung.
+        for n in sizes:
+            check_size(a["sequence"], b["sequence"], n, payload.mode, payload.scenario)
+        for n in sizes:
             result = run_one(
                 a["sequence"], b["sequence"], n,
                 payload.mode, payload.scenario,
