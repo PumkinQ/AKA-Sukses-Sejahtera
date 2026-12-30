@@ -27,14 +27,17 @@ def load_accounts() -> list[dict[str, Any]]:
 
         account_id = str(account["id"])
         sequence = account["sequence"]
-        if not isinstance(sequence, str) or not sequence:
-            raise ValueError(f"Sequence akun {account_id} harus berupa string tidak kosong.")
+        if (
+            not isinstance(sequence, list)
+            or not sequence
+            or not all(isinstance(item, str) and item for item in sequence)
+        ):
+            raise ValueError(f"Sequence akun {account_id} harus berupa array ID teman (string) yang tidak kosong.")
         if account_id in seen_ids:
             raise ValueError(f"ID akun duplikat: {account_id}")
 
         seen_ids.add(account_id)
         account["id"] = account_id
-        account["sequence"] = sequence
         # Selalu hitung dari sequence agar max_length tidak kedaluwarsa.
         account["max_length"] = len(sequence)
 
