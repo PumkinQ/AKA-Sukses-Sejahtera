@@ -1,4 +1,5 @@
-const BASE = 'http://localhost:8000'
+// Di production (Vercel) API berada di domain yang sama, jadi base URL kosong.
+const BASE = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:8000')
 export const MOCK = import.meta.env.VITE_USE_MOCK === 'true'
 
 async function request(path, body) {
@@ -9,7 +10,7 @@ async function request(path, body) {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     })
   } catch {
-    throw new Error(`Tidak bisa terhubung ke Backend di ${BASE}. Pastikan server FastAPI sudah jalan.`)
+    throw new Error(`Tidak bisa terhubung ke Backend di ${BASE || window.location.origin}. Pastikan server FastAPI sudah jalan.`)
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
