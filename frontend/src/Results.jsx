@@ -1,9 +1,8 @@
 import { useRef } from 'react'
-import { Chart as ChartJS, CategoryScale, LinearScale, LogarithmicScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js'
+import { Chart as ChartJS, LinearScale, LogarithmicScale, PointElement, LineElement, Title, Tooltip, Legend } from 'chart.js'
 import { Line } from 'react-chartjs-2'
-import { MOCK } from './api'
 
-ChartJS.register(CategoryScale, LinearScale, LogarithmicScale, PointElement, LineElement, Title, Tooltip, Legend)
+ChartJS.register(LinearScale, LogarithmicScale, PointElement, LineElement, Title, Tooltip, Legend)
 
 const whiteBackground = {
   id: 'whiteBackground',
@@ -11,46 +10,53 @@ const whiteBackground = {
     ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height); ctx.restore()
   },
 }
-const COLUMNS = ['n', 'lcs_length', 'similarity_percent', 'iterative_ms', 'recursive_ms']
 export const SCENARIOS = { real: 'Real SNAP', best: 'Best Case', worst: 'Worst Case' }
-const ms = (v) => (v == null ? '-' : v.toFixed(4))
+// Dipakai bersama oleh tabel dan CSV supaya isinya selalu sama.
+const COLUMNS = [
+  ['n', 'n', String],
+  ['Panjang LCS', 'lcs_length', String],
+  ['Kemiripan (%)', 'similarity_percent', (v) => v.toFixed(2)],
+  ['Iteratif (ms)', 'iterative_ms', (v) => v.toFixed(4)],
+  ['Rekursif (ms)', 'recursive_ms', (v) => v.toFixed(4)],
+]
+const cell = (row, key, format) => (row[key] == null ? '-' : format(row[key]))
 
 function download(href, name) {
   const a = document.createElement('a')
   a.href = href; a.download = name; a.click()
 }
 
-export default function Results({ rows, scenario, logScale, setLogScale }) {
+export default function Results({ rows, scenario, pair, logScale, setLogScale }) {
   const chart = useRef(null)
-  const file = `${MOCK ? 'MOCK_' : ''}lcs_${scenario}`
+  const file = ['lcs', scenario, ...(pair ?? [])].join('_')
+  const title = SCENARIOS[scenario] + (pair ? ` (${pair.join(' vs ')})` : '')
 
   const exportCsv = () => {
-    const csv = [COLUMNS.join(','), ...rows.map((r) => COLUMNS.map((c) => r[c] ?? '').join(','))].join('\n')
+    const csv = [COLUMNS.map(([header]) => header), ...rows.map((r) => COLUMNS.map(([, key, format]) => cell(r, key, format)))].join('\n')
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
     download(url, `${file}.csv`)
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const line = (label, key, color, pointStyle) => ({
+  const line = (label, key, color, pointStyle) => rows.some((r) => r[key] != null) && ({
     label, borderColor: color, backgroundColor: color, pointStyle, pointRadius: 5,
-    data: rows.map((r) => (logScale && r[key] <= 0 ? null : r[key])),
+    data: rows.map((r) => ({ x: r.n, y: logScale && r[key] <= 0 ? null : r[key] })),
   })
   const data = {
-    labels: rows.map((r) => r.n),
-    datasets: [line('Iteratif', 'iterative_ms', '#2457d6', 'circle'), line('Rekursif', 'recursive_ms', '#e0701b', 'rectRot')],
+    datasets: [line('Iteratif', 'iterative_ms', '#2457d6', 'circle'), line('Rekursif', 'recursive_ms', '#e0701b', 'rectRot')].filter(Boolean),
   }
   const options = {
-    responsive: true, maintainAspectRatio: false, devicePixelRatio: 3, animation: false,
-    plugins: { title: { display: true, text: `Running time LCS, skenario ${SCENARIOS[scenario]}${MOCK ? ' (DATA TIRUAN)' : ''}` } },
+    responsive: true, maintainAspectRatio: false, devicePixelRatio: 3, animation: false, locale: 'en-US',
+    plugins: { title: { display: true, text: `Running time LCS, skenario ${title}` } },
     scales: {
-      x: { title: { display: true, text: 'Input Size n' } },
-      y: { type: logScale ? 'logarithmic' : 'linear', title: { display: true, text: 'Running Time (ms)' } },
+      x: { type: 'linear', ticks: { precision: 0, format: { useGrouping: false } }, title: { display: true, text: 'Input Size n' } },
+      y: { type: logScale ? 'logarithmic' : 'linear', ticks: { format: { maximumSignificantDigits: 4, useGrouping: false } }, title: { display: true, text: 'Running Time (ms)' } },
     },
   }
 
   return (
     <section className="mt-6 rounded-lg bg-white p-5">
-      <h2 className="text-xl font-bold">Running time, {SCENARIOS[scenario]}</h2>
+      <h2 className="text-xl font-bold">Running time, {title}</h2>
       <div className="mt-3 h-80"><Line ref={chart} data={data} options={options} plugins={[whiteBackground]} /></div>
       <div className="my-4 flex flex-wrap items-center gap-3">
         <label className="mr-auto flex items-center gap-2">
@@ -63,15 +69,13 @@ export default function Results({ rows, scenario, logScale, setLogScale }) {
         <table className="w-full text-right tabular-nums">
           <thead>
             <tr className="border-b-2 border-[#16213a]">
-              {['n', 'Panjang LCS', 'Kemiripan', 'Iteratif (ms)', 'Rekursif (ms)'].map((h) => <th key={h} className="p-2">{h}</th>)}
+              {COLUMNS.map(([header]) => <th key={header} className="p-2">{header}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={i} className="border-b border-slate-200">
-                <td className="p-2">{r.n}</td><td className="p-2">{r.lcs_length}</td>
-                <td className="p-2">{r.similarity_percent.toFixed(2)}%</td>
-                <td className="p-2">{ms(r.iterative_ms)}</td><td className="p-2">{ms(r.recursive_ms)}</td>
+                {COLUMNS.map(([header, key, format]) => <td key={header} className="p-2">{cell(r, key, format)}</td>)}
               </tr>
             ))}
           </tbody>
